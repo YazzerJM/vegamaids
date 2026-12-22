@@ -1,0 +1,150 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────── Catálogo ─────────────
+
+model Category {
+  id        String        @id @default(cuid())
+  nameEs    String
+  nameEn    String
+  icon      String        @default("🧹")
+  /// Si es true, el precio de sus items se multiplica por el tipo de limpieza
+  scaled    Boolean       @default(true)
+  sortOrder Int           @default(0)
+  items     CatalogItem[]
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+}
+
+model CatalogItem {
+  id         String      @id @default(cuid())
+  categoryId String
+  category   Category    @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  nameEs     String
+  nameEn     String
+  unitEs     String?
+  unitEn     String?
+  price      Decimal     @db.Decimal(10, 2)
+  sortOrder  Int         @default(0)
+  active     Boolean     @default(true)
+  lines      QuoteLine[]
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  @@index([categoryId])
+}
+
+model ServiceType {
+  id         String  @id @default(cuid())
+  nameEs     String
+  nameEn     String
+  descEs     String  @default("")
+  descEn     String  @default("")
+  multiplier Decimal @default(1) @db.Decimal(6, 2)
+  sortOrder  Int     @default(0)
+  active     Boolean @default(true)
+  quotes     Quote[]
+}
+
+model Frequency {
+  id        String  @id @default(cuid())
+  nameEs    String
+  nameEn    String
+  /// Porcentaje de descuento (0-100)
+  discount  Decimal @default(0) @db.Decimal(5, 2)
+  sortOrder Int     @default(0)
+  active    Boolean @default(true)
+  quotes    Quote[]
+}
+
+/// Fila única (id = 1) con ajustes generales
+model Settings {
+  id          Int     @id @default(1)
+  minimum     Decimal @default(120) @db.Decimal(10, 2)
+  taxRate     Decimal @default(0) @db.Decimal(5, 2)
+  validDays   Int     @default(30)
+  defaultLang String  @default("es")
+}
+
+// ───────────── Cotizaciones ─────────────
+
+enum QuoteStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  PAID
+  CANCELLED
+}
+
+model Quote {
+  id     String      @id @default(cuid())
+  number String      @unique
+  status QuoteStatus @default(DRAFT)
+  lang   String      @default("es")
+
+  clientName    String  @default("")
+  clientAddress String  @default("")
+  clientPhone   String  @default("")
+  clientEmail   String  @default("")
+  sqft          String  @default("")
+  serviceDate   DateTime? @db.Date
+
+  // Copia de los valores al momento de cotizar
+  serviceTypeId String?
+  serviceType   ServiceType? @relation(fields: [serviceTypeId], references: [id], onDelete: SetNull)
+  serviceName   String
+  multiplier    Decimal      @db.Decimal(6, 2)
+  frequencyId   String?
+  frequency     Frequency?   @relation(fields: [frequencyId], references: [id], onDelete: SetNull)
+  frequencyName String
+  freqPct       Decimal      @db.Decimal(5, 2)
+
+  extraDiscount Decimal @default(0) @db.Decimal(5, 2)
+  minimum       Decimal @db.Decimal(10, 2)
+  taxRate       Decimal @db.Decimal(5, 2)
+  validDays     Int     @default(30)
+  notes         String  @default("")
+
+  subtotal     Decimal @db.Decimal(10, 2)
+  freqDiscount Decimal @db.Decimal(10, 2)
+  extraDisc    Decimal @db.Decimal(10, 2)
+  minimumAdj   Decimal @db.Decimal(10, 2)
+  tax          Decimal @db.Decimal(10, 2)
+  total        Decimal @db.Decimal(10, 2)
+
+  lines     QuoteLine[]
+  issuedAt  DateTime    @default(now())
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@index([serviceDate])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model QuoteLine {
+  id            String       @id @default(cuid())
+  quoteId       String
+  quote         Quote        @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  /// Vacío para conceptos personalizados o si el item se eliminó del catálogo
+  catalogItemId String?
+  catalogItem   CatalogItem? @relation(fields: [catalogItemId], references: [id], onDelete: SetNull)
+  group         String
+  name          String
+  unit          String?
+  qty           Int
+  /// Precio base antes del multiplicador del tipo de limpieza
+  basePrice     Decimal      @db.Decimal(10, 2)
+  scaled        Boolean      @default(false)
+  price         Decimal      @db.Decimal(10, 2)
+  amount        Decimal      @db.Decimal(10, 2)
+  sortOrder     Int          @default(0)
+
+  @@index([quoteId])
+}

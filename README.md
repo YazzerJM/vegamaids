@@ -1,36 +1,52 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Vega Maids · Cotizador
 
-## Getting Started
+Panel para crear y guardar cotizaciones de limpieza, editar el catálogo de precios y ver los ingresos.
 
-First, run the development server:
+- **Dashboard** (`/dashboard`): ingresos, cobrado, por cobrar y total cotizado, con una gráfica y filtros (hoy, semana, mes, últimos 30 días o un rango de fechas). Las fechas que se usan son las del servicio; si una cotización no tiene, se usa la fecha de creación.
+- **Cotizaciones** (`/cotizaciones`): lista con búsqueda, filtro por estado, cambio rápido de estado, duplicar y eliminar.
+- **Nueva / editar** (`/cotizaciones/nueva`, `/cotizaciones/[id]`): el cotizador, con guardado y PDF.
+- **Catálogo** (`/catalogo`): secciones, conceptos y precios de inicio, tipos de limpieza (multiplicador), frecuencias (descuento) y ajustes generales.
+
+Estados de una cotización: Borrador, Enviada, Aceptada, Pagada y Cancelada. **Ingresos = Aceptadas + Pagadas.**
+Cada cotización guarda una copia de sus precios, así que cambiar el catálogo no altera las cotizaciones ya guardadas.
+
+## Requisitos
+
+- Node 20+
+- Docker (para Postgres)
+
+## Primer arranque
 
 ```bash
+cp .env.example .env      # y cambia ADMIN_PASSWORD y SESSION_SECRET (openssl rand -base64 32)
+npm install               # también genera el cliente de Prisma
+npm run db:up             # levanta Postgres en Docker
+npm run db:migrate        # crea las tablas
+npm run db:seed           # carga el catálogo inicial
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Abre http://localhost:3000 y entra con la contraseña de `ADMIN_PASSWORD`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts de base de datos
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Script | Qué hace |
+| --- | --- |
+| `npm run db:up` / `db:down` | Levanta o detiene el contenedor de Postgres (los datos se guardan en el volumen `pgdata`) |
+| `npm run db:migrate` | Aplica las migraciones en desarrollo (y crea una nueva si cambiaste `prisma/schema.prisma`) |
+| `npm run db:deploy` | Aplica las migraciones en producción |
+| `npm run db:seed` | Carga el catálogo inicial; no duplica nada ni pisa los precios que ya editaste |
+| `npm run db:studio` | Abre Prisma Studio para ver y editar las tablas |
 
-## Learn More
+## Estructura
 
-To learn more about Next.js, take a look at the following resources:
+- `prisma/schema.prisma`: modelos (Category, CatalogItem, ServiceType, Frequency, Settings, Quote, QuoteLine).
+- `prisma/seed-data.ts`: catálogo inicial.
+- `lib/pricing.ts`: cálculo de la cotización, compartido por el cotizador y el servidor.
+- `lib/data/*`: lecturas de la base (verifican la sesión).
+- `app/(admin)/*/actions.ts`: Server Actions (verifican la sesión y validan las entradas).
+- `lib/auth.ts`, `lib/session.ts`, `proxy.ts`: login con contraseña y cookie firmada (30 días).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Producción
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Define `DATABASE_URL`, `ADMIN_PASSWORD` y `SESSION_SECRET`. Los filtros de "hoy" y "semana" usan la zona horaria del servidor: configura `TZ=America/Los_Angeles` en el entorno.

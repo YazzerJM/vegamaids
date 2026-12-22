@@ -12,31 +12,30 @@ export default function Logo({ className = "" }: { className?: string }) {
     <svg viewBox="0 0 280 170" className={className} role="img" aria-label="Vega Maids">
       <defs>
         <radialGradient id="vm-bubble" cx="35%" cy="35%" r="65%">
-          <stop offset="0%" stopColor="#ffffff" />
-          <stop offset="60%" stopColor="#cfe3fb" />
-          <stop offset="100%" stopColor="#8db8ec" />
+          <stop offset="0%" className="[stop-color:var(--color-white)]" />
+          <stop offset="60%" className="[stop-color:var(--color-bubble-100)]" />
+          <stop offset="100%" className="[stop-color:var(--color-bubble-300)]" />
         </radialGradient>
       </defs>
-      <ellipse cx="140" cy="88" rx="134" ry="78" fill="#fbecef" stroke="#c9c2c4" strokeWidth="3" />
+      <ellipse cx="140" cy="88" rx="134" ry="78" className="fill-logo-bg stroke-logo-border stroke-3" />
       {bubbles.map(([x, y, r], i) => (
-        <circle key={i} cx={x} cy={y + 8} r={r} fill="url(#vm-bubble)" stroke="#7fa7d9" strokeWidth="0.8" />
+        <circle key={i} cx={x} cy={y + 8} r={r} fill="url(#vm-bubble)" className="stroke-bubble stroke-[0.8]" />
       ))}
       <text
         x="140"
         y="108"
         textAnchor="middle"
-        fill="#c94f9e"
-        style={{ fontFamily: "var(--font-script), cursive", fontSize: 54 }}
+        className="fill-logo font-script text-[54px]"
       >
         Vega maids
       </text>
-      <text x="196" y="128" textAnchor="middle" fill="#c94f9e" style={{ fontSize: 7.5, fontWeight: 700 }}>
+      <text x="196" y="128" textAnchor="middle" className="fill-logo text-[7.5px] font-bold">
         CLEAN HOME HEALTHY ENVIRONMENT
       </text>
-      <text x="196" y="138" textAnchor="middle" fill="#c94f9e" style={{ fontSize: 7.5, fontWeight: 700 }}>
+      <text x="196" y="138" textAnchor="middle" className="fill-logo text-[7.5px] font-bold">
         RESIDENTIAL &amp; COMMERCIAL CLEANING
       </text>
-      <text x="196" y="148" textAnchor="middle" fill="#c94f9e" style={{ fontSize: 7.5 }}>
+      <text x="196" y="148" textAnchor="middle" className="fill-logo text-[7.5px]">
         {COMPANY.phone}
       </text>
     </svg>

@@ -27,12 +27,12 @@ type Props = {
   notes: string;
 };
 
-// Documento que solo se ve al imprimir / guardar como PDF.
+// Documento que solo se ve al imprimir / guardar como PDF (hidden + print:block).
 export default function QuotePrint(p: Props) {
   const t = (k: keyof typeof T) => T[k][p.lang];
   const locale = p.lang === "es" ? "es-MX" : "en-US";
   const fmt = (d: Date) => d.toLocaleDateString(locale, { year: "numeric", month: "long", day: "numeric" });
-  const serviceDate = p.client.serviceDate ? fmt(new Date(p.client.serviceDate + "T12:00:00")) : "";
+  const serviceDate = p.client.serviceDate; // ya viene formateada
 
   // Agrupar renglones por categoría
   const groups = p.lines.reduce<Record<string, QuoteLine[]>>((acc, l) => {
@@ -41,7 +41,7 @@ export default function QuotePrint(p: Props) {
   }, {});
 
   return (
-    <div className="print-only text-[11pt] text-zinc-800">
+    <div className="hidden text-[11pt] text-zinc-800 [print-color-adjust:exact] print:block **:[print-color-adjust:exact]">
       <div className="h-2 bg-brand" />
       <div className="flex items-start justify-between pt-5 pb-4">
         <div>
