@@ -98,3 +98,26 @@ export function computeQuote(input: QuoteInput, categories: Category[]) {
 
   return { lines, totals };
 }
+
+/**
+ * Reconstruye cantidades/precios/conceptos personalizados a partir de los renglones guardados.
+ * Los items que ya no están en el catálogo se convierten en conceptos personalizados.
+ */
+export function selectionFromLines(
+  lines: { catalogItemId: string | null; name: string; qty: number; basePrice: number; price: number }[],
+  categories: Category[],
+) {
+  const itemIds = new Set(categories.flatMap((c) => c.items.map((i) => i.id)));
+  const qty: Record<string, number> = {};
+  const prices: Record<string, number> = {};
+  const custom: CustomItem[] = [];
+  lines.forEach((l, i) => {
+    if (l.catalogItemId && itemIds.has(l.catalogItemId)) {
+      qty[l.catalogItemId] = l.qty;
+      prices[l.catalogItemId] = l.basePrice; // conserva el precio con el que se cotizó
+    } else {
+      custom.push({ id: i + 1, desc: l.name, qty: l.qty, price: l.price });
+    }
+  });
+  return { qty, prices, custom };
+}

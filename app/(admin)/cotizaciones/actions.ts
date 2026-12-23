@@ -11,6 +11,10 @@ import { fromKey, keyToDbDate } from "@/lib/dates";
 import { int, num, oneOf, record, str } from "@/lib/validation";
 import { QUOTE_STATUSES, type QuoteStatus } from "@/app/cotizador/catalog";
 import { Prisma } from "@/lib/generated/prisma/client";
+import { estimateFileName, getEstimate } from "@/lib/email/estimate";
+import { renderEstimatePdf } from "@/lib/email/EstimatePdf";
+import { buildEstimateEmail } from "@/lib/email/estimateEmail";
+import { mailConfig, sendMail } from "@/lib/email/mailer";
 
 export type SaveQuotePayload = QuoteInput & {
   status: QuoteStatus;
@@ -211,4 +215,48 @@ export async function duplicateQuote(id: string) {
     }),
   );
   redirect(`/cotizaciones/${copy.id}`);
+}
+
+export type SendQuoteEmailResult = { ok: true; to: string } | { ok: false; error: string };
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Envía la cotización por Gmail con el PDF adjunto (correo y PDF en inglés). */
+export async function sendQuoteEmail(id: string, input: { to: string; message: string }): Promise<SendQuoteEmailResult> {
+  await verifySession();
+  const to = str(input?.to, 200).trim();
+  const message = str(input?.message, 2000);
+  if (!EMAIL_RE.test(to)) return { ok: false, error: "El correo del destinatario no es válido." };
+
+  const cfg = mailConfig();
+  if (!cfg) {
+    return { ok: false, error: "Falta configurar GMAIL_USER y GMAIL_APP_PASSWORD en el archivo .env." };
+  }
+
+  const estimate = await getEstimate(str(id, 50));
+  if (!estimate) return { ok: false, error: "La cotización ya no existe." };
+  if (estimate.lines.length === 0) return { ok: false, error: "La cotización no tiene conceptos." };
+
+  try {
+    const pdf = await renderEstimatePdf(estimate);
+    const mail = buildEstimateEmail(estimate, { message, from: cfg.user });
+    await sendMail({
+      to,
+      ...mail,
+      attachments: [{ filename: estimateFileName(estimate), content: pdf, contentType: "application/pdf" }],
+    });
+  } catch (e) {
+    console.error("sendQuoteEmail", e);
+    const code = (e as { code?: string })?.code;
+    if (code === "EAUTH") {
+      return { ok: false, error: "Gmail rechazó el acceso. Revisa GMAIL_USER y la contraseña de aplicación." };
+    }
+    return { ok: false, error: "No se pudo enviar el correo. Intenta de nuevo." };
+  }
+
+  if (estimate.status === "DRAFT") {
+    await db.quote.update({ where: { id: estimate.id }, data: { status: "SENT" } });
+  }
+  refresh();
+  return { ok: true, to };
 }

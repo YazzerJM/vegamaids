@@ -60,6 +60,7 @@ export type QuoteListItem = {
   status: QuoteStatus;
   clientName: string;
   clientPhone: string;
+  clientEmail: string;
   serviceDate: DateKey | null;
   serviceName: string;
   total: number;
@@ -130,6 +131,7 @@ export async function listQuotes({ q, status }: { q?: string; status?: QuoteStat
       status: true,
       clientName: true,
       clientPhone: true,
+      clientEmail: true,
       serviceDate: true,
       serviceName: true,
       total: true,
@@ -227,6 +229,7 @@ export async function getDashboard(range: ResolvedRange): Promise<DashboardData>
       status: true,
       clientName: true,
       clientPhone: true,
+      clientEmail: true,
       serviceDate: true,
       serviceName: true,
       total: true,

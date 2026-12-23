@@ -65,6 +65,7 @@ export const T = {
   minimumLabel: { es: "Servicio mínimo", en: "Minimum service" },
   total: { es: "Total", en: "Total" },
   pdf: { es: "Generar PDF", en: "Generate PDF" },
+  sendEmail: { es: "Enviar por correo", en: "Send by email" },
   reset: { es: "Nueva cotización", en: "New quote" },
   quote: { es: "COTIZACIÓN", en: "ESTIMATE" },
   quoteNo: { es: "No.", en: "No." },

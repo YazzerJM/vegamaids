@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { FileDown, Info, Loader2, Minus, Plus, RotateCcw, Save, X } from "lucide-react";
+import { FileDown, Info, Loader2, Mail, Minus, Plus, RotateCcw, Save, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -15,10 +15,11 @@ import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { computeQuote, type CustomItem } from "@/lib/pricing";
+import { computeQuote, selectionFromLines, type CustomItem } from "@/lib/pricing";
 import { fromKey, toKey } from "@/lib/dates";
 import type { QuoteRecord } from "@/lib/data/quotes";
 import { saveQuote, type SaveQuotePayload } from "@/app/(admin)/cotizaciones/actions";
+import SendQuoteDialog from "@/app/(admin)/cotizaciones/SendQuoteDialog";
 import { QUOTE_STATUSES, STATUS_LABEL, T, usd, type Catalog, type Lang, type QuoteStatus } from "./catalog";
 import DatePicker, { formatDate } from "./DatePicker";
 import QuotePrint from "./QuotePrint";
@@ -54,19 +55,7 @@ function initialState(catalog: Catalog, initial?: QuoteRecord) {
       issued: new Date(),
     };
   }
-  const itemIds = new Set(catalog.categories.flatMap((c) => c.items.map((i) => i.id)));
-  const qty: Record<string, number> = {};
-  const prices: Record<string, number> = {};
-  const custom: CustomItem[] = [];
-  initial.lines.forEach((l, i) => {
-    if (l.catalogItemId && itemIds.has(l.catalogItemId)) {
-      qty[l.catalogItemId] = l.qty;
-      prices[l.catalogItemId] = l.basePrice; // conserva el precio con el que se cotizó
-    } else {
-      // Concepto personalizado, o item que se eliminó del catálogo
-      custom.push({ id: i + 1, desc: l.name, qty: l.qty, price: l.price });
-    }
-  });
+  const { qty, prices, custom } = selectionFromLines(initial.lines, catalog.categories);
   return {
     lang,
     status: initial.status,
@@ -107,6 +96,7 @@ export default function QuoteBuilder({ catalog, initial }: { catalog: Catalog; i
   const [validDays, setValidDays] = useState(init.validDays);
   const [notes, setNotes] = useState(init.notes);
   const [saving, startSaving] = useTransition();
+  const [sendOpen, setSendOpen] = useState(false);
 
   const t = (k: keyof typeof T) => T[k][lang];
 
@@ -159,8 +149,8 @@ export default function QuoteBuilder({ catalog, initial }: { catalog: Catalog; i
   const validUntil = new Date(issued);
   validUntil.setDate(validUntil.getDate() + validDays);
 
-  /** Guarda en la BD. Devuelve el número de cotización, o null si falló. */
-  async function persist(): Promise<string | null> {
+  /** Guarda en la BD. Devuelve id y número de la cotización, o null si falló. */
+  async function persist(): Promise<{ id: string; number: string } | null> {
     const res = await saveQuote(quoteId, payload);
     if (!res.ok) {
       toast.error(t("saveError"), { description: res.error });
@@ -173,19 +163,31 @@ export default function QuoteBuilder({ catalog, initial }: { catalog: Catalog; i
       // Cambia la URL sin recargar el componente (se conserva el estado)
       window.history.replaceState(null, "", `/cotizaciones/${res.id}`);
     }
-    return res.number;
+    return { id: res.id, number: res.number };
+  }
+
+  /** Antes de enviar por correo: guarda si hay cambios y devuelve el id. */
+  async function idForEmail(): Promise<string | null> {
+    if (quoteId && !dirty) return quoteId;
+    return (await persist())?.id ?? null;
+  }
+
+  function markSent() {
+    if (status !== "DRAFT") return;
+    setStatus("SENT");
+    setSavedJson(JSON.stringify({ ...payload, status: "SENT" }));
   }
 
   function handleSave() {
     startSaving(async () => {
-      const n = await persist();
-      if (n) toast.success(`${t("saved")}: ${n}`);
+      const res = await persist();
+      if (res) toast.success(`${t("saved")}: ${res.number}`);
     });
   }
 
   function generatePdf() {
     startSaving(async () => {
-      const n = dirty || !number ? await persist() : number;
+      const n = dirty || !number ? (await persist())?.number : number;
       if (!n) return;
       // Espera a que el número nuevo se pinte en el documento de impresión
       await new Promise((r) => setTimeout(r, 60));
@@ -474,6 +476,15 @@ export default function QuoteBuilder({ catalog, initial }: { catalog: Catalog; i
                 >
                   <FileDown /> {t("pdf")}
                 </Button>
+                <Button
+                  size="lg"
+                  variant="secondary"
+                  onClick={() => setSendOpen(true)}
+                  disabled={lines.length === 0 || saving}
+                  className="mt-2 h-11 w-full rounded-full font-bold tracking-wide uppercase"
+                >
+                  <Mail /> {t("sendEmail")}
+                </Button>
                 <Button variant="ghost" onClick={resetQuote} className="mt-2 w-full rounded-full text-muted-foreground">
                   <RotateCcw /> {t("reset")}
                 </Button>
@@ -497,6 +508,14 @@ export default function QuoteBuilder({ catalog, initial }: { catalog: Catalog; i
         extraPct={extraDiscount}
         taxRate={taxRate}
         notes={notes}
+      />
+      <SendQuoteDialog
+        open={sendOpen}
+        onOpenChange={setSendOpen}
+        number={number}
+        defaultTo={client.email}
+        resolveId={idForEmail}
+        onSent={markSent}
       />
     </>
   );

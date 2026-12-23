@@ -12,7 +12,7 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp, ArrowUpDown, Copy, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Copy, Mail, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,6 +38,7 @@ import { QUOTE_STATUSES, STATUS_LABEL, usd, type QuoteStatus } from "@/app/cotiz
 import { fromKey } from "@/lib/dates";
 import type { QuoteListItem } from "@/lib/data/quotes";
 import { deleteQuote, duplicateQuote, updateQuoteStatus } from "./actions";
+import SendQuoteDialog from "./SendQuoteDialog";
 import StatusBadge from "./StatusBadge";
 
 const features = tableFeatures({
@@ -186,6 +187,7 @@ function StatusCell({ quote }: { quote: QuoteListItem }) {
 function RowActions({ quote }: { quote: QuoteListItem }) {
   const router = useRouter();
   const [confirm, setConfirm] = useState(false);
+  const [sendOpen, setSendOpen] = useState(false);
   const [pending, start] = useTransition();
   return (
     <>
@@ -202,12 +204,22 @@ function RowActions({ quote }: { quote: QuoteListItem }) {
           <DropdownMenuItem onSelect={() => start(() => duplicateQuote(quote.id))}>
             <Copy /> Duplicar
           </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setSendOpen(true)}>
+            <Mail /> Enviar por correo
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onSelect={() => setConfirm(true)}>
             <Trash2 /> Eliminar
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <SendQuoteDialog
+        open={sendOpen}
+        onOpenChange={setSendOpen}
+        number={quote.number}
+        defaultTo={quote.clientEmail}
+        resolveId={async () => quote.id}
+      />
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
