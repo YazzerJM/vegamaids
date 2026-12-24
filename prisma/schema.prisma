@@ -148,3 +148,14 @@ model QuoteLine {
 
   @@index([quoteId])
 }
+
+// ───────────── Correo ─────────────
+
+/// Fila única (id = 1): cuenta de Outlook conectada por OAuth2 para enviar cotizaciones.
+/// Microsoft rota el refresh token en cada renovación, por eso se guarda aquí y no en .env.
+model MailAccount {
+  id           Int      @id @default(1)
+  email        String
+  refreshToken String
+  updatedAt    DateTime @updatedAt
+}

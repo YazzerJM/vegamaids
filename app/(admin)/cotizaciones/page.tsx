@@ -8,6 +8,7 @@ import { QUOTE_STATUSES, type QuoteStatus } from "@/app/cotizador/catalog";
 import { listQuotes } from "@/lib/data/quotes";
 import QuotesFilters from "./QuotesFilters";
 import QuotesTable from "./QuotesTable";
+import OutlookNotice from "./OutlookNotice";
 
 export const metadata: Metadata = { title: "Cotizaciones · Vega Maids" };
 
@@ -22,6 +23,9 @@ export default function QuotesPage({ searchParams }: PageProps<"/cotizaciones">)
           </Link>
         </Button>
       </div>
+      <Suspense>
+        <OutlookNotice />
+      </Suspense>
       <Suspense fallback={<Skeleton className="h-9" />}>
         <QuotesFilters />
       </Suspense>

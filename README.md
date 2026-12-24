@@ -47,6 +47,22 @@ Abre http://localhost:3000 y entra con la contraseña de `ADMIN_PASSWORD`.
 - `app/(admin)/*/actions.ts`: Server Actions (verifican la sesión y validan las entradas).
 - `lib/auth.ts`, `lib/session.ts`, `proxy.ts`: login con contraseña y cookie firmada (30 días).
 
+## Correo con Outlook
+
+Las cotizaciones se envían desde `OUTLOOK_USER` con Microsoft Graph (OAuth2). Configuración, una sola vez:
+
+1. En https://entra.microsoft.com → **App registrations → New registration**:
+   - Nombre: `Vegamaids Cotizador`
+   - Tipo de cuenta: **Personal Microsoft accounts only**
+   - Redirect URI (**Web**): `http://localhost:3000/api/outlook/callback`
+2. En **Authentication**, agrega también `https://TU-DOMINIO/api/outlook/callback` para producción.
+3. **Certificates & secrets → New client secret**: copia el *Value* a `OUTLOOK_CLIENT_SECRET`. El secreto caduca, así que anota la fecha.
+4. **API permissions → Add → Microsoft Graph → Delegated**: `Mail.Send`, `offline_access`, `User.Read`.
+5. Copia el **Application (client) ID** a `OUTLOOK_CLIENT_ID`.
+6. En el panel, al enviar una cotización aparece **Conectar Outlook**. Inicia sesión con `OUTLOOK_USER` y acepta los permisos.
+
+El token queda guardado en la base de datos (tabla `MailAccount`) y se renueva solo con cada envío. Si pasa ~90 días sin enviar nada, o si cambias la contraseña de la cuenta, vuelve a pulsar **Conectar Outlook**.
+
 ## Producción (VPS con Postgres instalado, sin Docker)
 
 1. **Crea el usuario y la base** en el Postgres del VPS (una sola vez):
@@ -58,7 +74,7 @@ Abre http://localhost:3000 y entra con la contraseña de `ADMIN_PASSWORD`.
 
 2. **Crea el `.env` en el servidor** con:
    - `DATABASE_URL="postgresql://vegamaids:una-contraseña-segura@localhost:5432/vegamaids?schema=public"` (codifica en URL los caracteres especiales de la contraseña)
-   - `ADMIN_PASSWORD`, `SESSION_SECRET`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`
+   - `ADMIN_PASSWORD`, `SESSION_SECRET`, `OUTLOOK_USER`, `OUTLOOK_CLIENT_ID`, `OUTLOOK_CLIENT_SECRET`, `APP_URL` (ver "Correo con Outlook")
    - `TZ=America/Los_Angeles`: los filtros de "hoy" y "semana" usan la zona horaria del servidor.
 
    Las variables `POSTGRES_*` no hacen falta: solo las usa `docker-compose.yml` en local.

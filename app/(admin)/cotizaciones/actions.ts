@@ -14,7 +14,7 @@ import { Prisma } from "@/lib/generated/prisma/client";
 import { estimateFileName, getEstimate } from "@/lib/email/estimate";
 import { renderEstimatePdf } from "@/lib/email/EstimatePdf";
 import { buildEstimateEmail } from "@/lib/email/estimateEmail";
-import { mailConfig, sendMail } from "@/lib/email/mailer";
+import { MailNotConnectedError, mailConfig, sendMail } from "@/lib/email/mailer";
 
 export type SaveQuotePayload = QuoteInput & {
   status: QuoteStatus;
@@ -217,11 +217,12 @@ export async function duplicateQuote(id: string) {
   redirect(`/cotizaciones/${copy.id}`);
 }
 
-export type SendQuoteEmailResult = { ok: true; to: string } | { ok: false; error: string };
+/** `connect: true` indica que hay que (re)conectar la cuenta de Outlook. */
+export type SendQuoteEmailResult = { ok: true; to: string } | { ok: false; error: string; connect?: boolean };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** Envía la cotización por Gmail con el PDF adjunto (correo y PDF en inglés). */
+/** Envía la cotización por Outlook con el PDF adjunto (correo y PDF en inglés). */
 export async function sendQuoteEmail(id: string, input: { to: string; message: string }): Promise<SendQuoteEmailResult> {
   await verifySession();
   const to = str(input?.to, 200).trim();
@@ -230,7 +231,7 @@ export async function sendQuoteEmail(id: string, input: { to: string; message: s
 
   const cfg = mailConfig();
   if (!cfg) {
-    return { ok: false, error: "Falta configurar GMAIL_USER y GMAIL_APP_PASSWORD en el archivo .env." };
+    return { ok: false, error: "Falta configurar OUTLOOK_USER, OUTLOOK_CLIENT_ID y OUTLOOK_CLIENT_SECRET en el archivo .env." };
   }
 
   const estimate = await getEstimate(str(id, 50));
@@ -247,9 +248,8 @@ export async function sendQuoteEmail(id: string, input: { to: string; message: s
     });
   } catch (e) {
     console.error("sendQuoteEmail", e);
-    const code = (e as { code?: string })?.code;
-    if (code === "EAUTH") {
-      return { ok: false, error: "Gmail rechazó el acceso. Revisa GMAIL_USER y la contraseña de aplicación." };
+    if (e instanceof MailNotConnectedError) {
+      return { ok: false, connect: true, error: "Conecta la cuenta de Outlook para poder enviar correos." };
     }
     return { ok: false, error: "No se pudo enviar el correo. Intenta de nuevo." };
   }

@@ -27,7 +27,7 @@ type Props = {
   onSent?: () => void;
 };
 
-/** Diálogo para enviar la cotización por correo (Gmail) con el PDF adjunto. */
+/** Diálogo para enviar la cotización por correo (Outlook) con el PDF adjunto. */
 export default function SendQuoteDialog({ open, onOpenChange, number, defaultTo, resolveId, onSent }: Props) {
   const [to, setTo] = useState(defaultTo);
   const [message, setMessage] = useState("");
@@ -49,7 +49,18 @@ export default function SendQuoteDialog({ open, onOpenChange, number, defaultTo,
       if (!id) return;
       const res = await sendQuoteEmail(id, { to, message });
       if (!res.ok) {
-        toast.error("No se pudo enviar", { description: res.error });
+        toast.error("No se pudo enviar", {
+          description: res.error,
+          duration: res.connect ? Infinity : undefined,
+          action: res.connect
+            ? {
+                label: "Conectar Outlook",
+                // Navegación completa: es un route handler que redirige a Microsoft, no una página
+                // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+                onClick: () => window.location.assign("/api/outlook/connect"),
+              }
+            : undefined,
+        });
         return;
       }
       toast.success("Cotización enviada", { description: `Se envió a ${res.to}` });
@@ -65,7 +76,7 @@ export default function SendQuoteDialog({ open, onOpenChange, number, defaultTo,
           <DialogHeader>
             <DialogTitle>Enviar cotización{number ? ` ${number}` : ""}</DialogTitle>
             <DialogDescription>
-              Se envía desde Gmail con un correo profesional y el PDF adjunto, ambos en inglés.
+              Se envía desde Outlook con un correo profesional y el PDF adjunto, ambos en inglés.
             </DialogDescription>
           </DialogHeader>
 

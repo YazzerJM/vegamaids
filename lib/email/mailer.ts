@@ -1,15 +1,14 @@
 import "server-only";
-import nodemailer, { type Transporter } from "nodemailer";
 import { COMPANY } from "@/app/cotizador/catalog";
+import { getAccessToken, MailNotConnectedError, outlookConfig } from "./outlook";
 
-// Envío con Gmail (SMTP + contraseña de aplicación). Ver GMAIL_* en .env.example.
+// Envío con Outlook.com por Microsoft Graph (OAuth2). Ver lib/email/outlook.ts.
 
-let transporter: Transporter | null = null;
+export { MailNotConnectedError };
 
 export function mailConfig() {
-  const user = process.env.GMAIL_USER?.trim();
-  const pass = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, ""); // Google la muestra con espacios
-  return user && pass ? { user, pass } : null;
+  const cfg = outlookConfig();
+  return cfg ? { user: cfg.user } : null;
 }
 
 export async function sendMail(msg: {
@@ -20,16 +19,29 @@ export async function sendMail(msg: {
   attachments?: { filename: string; content: Buffer; contentType?: string }[];
 }) {
   const cfg = mailConfig();
-  if (!cfg) throw new Error("MAIL_NOT_CONFIGURED");
-  transporter ??= nodemailer.createTransport({
-    host: "smtp.gmail.com",
-    port: 465,
-    secure: true,
-    auth: { user: cfg.user, pass: cfg.pass },
+  if (!cfg) throw new MailNotConnectedError("MAIL_NOT_CONFIGURED");
+  const token = await getAccessToken();
+
+  const res = await fetch("https://graph.microsoft.com/v1.0/me/sendMail", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    cache: "no-store",
+    body: JSON.stringify({
+      message: {
+        subject: msg.subject,
+        body: { contentType: "HTML", content: msg.html },
+        toRecipients: [{ emailAddress: { address: msg.to } }],
+        replyTo: [{ emailAddress: { address: cfg.user, name: COMPANY.name } }],
+        attachments: (msg.attachments ?? []).map((a) => ({
+          "@odata.type": "#microsoft.graph.fileAttachment",
+          name: a.filename,
+          contentType: a.contentType ?? "application/octet-stream",
+          contentBytes: a.content.toString("base64"),
+        })),
+      },
+      saveToSentItems: true,
+    }),
   });
-  return transporter.sendMail({
-    from: { name: COMPANY.name, address: cfg.user },
-    replyTo: cfg.user,
-    ...msg,
-  });
+  if (res.status === 401) throw new MailNotConnectedError("MAIL_TOKEN_EXPIRED");
+  if (!res.ok) throw new Error(`Graph sendMail ${res.status}: ${await res.text().catch(() => "")}`);
 }
