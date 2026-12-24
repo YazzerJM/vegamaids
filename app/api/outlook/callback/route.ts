@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { verifySession } from "@/lib/auth";
-import { connectWithCode, redirectUri, STATE_COOKIE } from "@/lib/email/outlook";
+import { appUrl, connectWithCode, redirectUri, STATE_COOKIE } from "@/lib/email/outlook";
 
 function sameState(a: string | undefined, b: string | null) {
   if (!a || !b) return false;
@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
   await verifySession();
   const sp = request.nextUrl.searchParams;
   const back = (result: string) => {
-    const res = NextResponse.redirect(new URL(`/cotizaciones?outlook=${result}`, request.url));
+    const res = NextResponse.redirect(appUrl(`/cotizaciones?outlook=${result}`, request.nextUrl.origin));
     res.cookies.delete({ name: STATE_COOKIE, path: "/api/outlook" });
     return res;
   };

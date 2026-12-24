@@ -90,3 +90,30 @@ El token queda guardado en la base de datos (tabla `MailAccount`) y se renueva s
    ```
 
 En producción usa siempre `db:deploy`, nunca `db:migrate`. Si la app y Postgres están en el mismo VPS, no expongas el puerto 5432 a internet.
+
+### Sin dominio (sslip.io)
+
+Por `http://IP` no funciona el login (la cookie de sesión es `secure` en producción) ni Outlook (Microsoft exige https). Con [sslip.io](https://sslip.io) la IP se convierte en un nombre gratis con HTTPS: si la IP es `203.0.113.5`, el nombre es `203-0-113-5.sslip.io`.
+
+1. En `.env`: `APP_URL="https://203-0-113-5.sslip.io"`, luego `npm run build && pm2 restart vegamaids`.
+2. Nginx (`/etc/nginx/sites-available/vegamaids`), proxy a la app:
+
+   ```nginx
+   server {
+       server_name 203-0-113-5.sslip.io;
+       location / {
+           proxy_pass http://127.0.0.1:3000;
+           proxy_http_version 1.1;
+           proxy_set_header Host $host;
+           proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+           proxy_set_header X-Forwarded-Proto $scheme;
+           proxy_set_header Upgrade $http_upgrade;
+           proxy_set_header Connection "upgrade";
+       }
+   }
+   ```
+
+3. Certificado: `sudo certbot --nginx -d 203-0-113-5.sslip.io` (se renueva solo).
+4. En Entra → Authentication agrega `https://203-0-113-5.sslip.io/api/outlook/callback` y pulsa **Conectar Outlook** en el panel.
+
+Si cambia la IP del VPS, actualiza `APP_URL`, nginx, el certificado y el redirect de Microsoft.

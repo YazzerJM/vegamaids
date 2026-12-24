@@ -29,10 +29,15 @@ function requireConfig() {
   return cfg;
 }
 
-/** URL pública de la app para el redirect de OAuth (APP_URL si está detrás de un proxy, si no el origin de la petición). */
-export function redirectUri(requestOrigin: string) {
+/** URL pública de la app (APP_URL si está detrás de un proxy, si no el origin de la petición). */
+export function appUrl(path: string, requestOrigin: string) {
   const base = process.env.APP_URL?.trim().replace(/\/+$/, "") || requestOrigin;
-  return `${base}/api/outlook/callback`;
+  return new URL(path, `${base}/`);
+}
+
+/** Redirect URI de OAuth. */
+export function redirectUri(requestOrigin: string) {
+  return appUrl("/api/outlook/callback", requestOrigin).toString();
 }
 
 export function authorizeUrl(state: string, redirect: string) {
