@@ -13,7 +13,7 @@ Cada cotización guarda una copia de sus precios, así que cambiar el catálogo 
 ## Requisitos
 
 - Node 20+
-- Docker (para Postgres)
+- Docker (solo para Postgres en desarrollo local; en producción se usa un Postgres instalado)
 
 ## Primer arranque
 
@@ -32,7 +32,7 @@ Abre http://localhost:3000 y entra con la contraseña de `ADMIN_PASSWORD`.
 
 | Script | Qué hace |
 | --- | --- |
-| `npm run db:up` / `db:down` | Levanta o detiene el contenedor de Postgres (los datos se guardan en el volumen `pgdata`) |
+| `npm run db:up` / `db:down` | Solo desarrollo: levanta o detiene el contenedor de Postgres (los datos se guardan en el volumen `pgdata`) |
 | `npm run db:migrate` | Aplica las migraciones en desarrollo (y crea una nueva si cambiaste `prisma/schema.prisma`) |
 | `npm run db:deploy` | Aplica las migraciones en producción |
 | `npm run db:seed` | Carga el catálogo inicial; no duplica nada ni pisa los precios que ya editaste |
@@ -47,6 +47,30 @@ Abre http://localhost:3000 y entra con la contraseña de `ADMIN_PASSWORD`.
 - `app/(admin)/*/actions.ts`: Server Actions (verifican la sesión y validan las entradas).
 - `lib/auth.ts`, `lib/session.ts`, `proxy.ts`: login con contraseña y cookie firmada (30 días).
 
-## Producción
+## Producción (VPS con Postgres instalado, sin Docker)
 
-Define `DATABASE_URL`, `ADMIN_PASSWORD` y `SESSION_SECRET`. Los filtros de "hoy" y "semana" usan la zona horaria del servidor: configura `TZ=America/Los_Angeles` en el entorno.
+1. **Crea el usuario y la base** en el Postgres del VPS (una sola vez):
+
+   ```bash
+   sudo -u postgres psql -c "CREATE USER vegamaids WITH PASSWORD 'una-contraseña-segura';"
+   sudo -u postgres psql -c "CREATE DATABASE vegamaids OWNER vegamaids;"
+   ```
+
+2. **Crea el `.env` en el servidor** con:
+   - `DATABASE_URL="postgresql://vegamaids:una-contraseña-segura@localhost:5432/vegamaids?schema=public"` (codifica en URL los caracteres especiales de la contraseña)
+   - `ADMIN_PASSWORD`, `SESSION_SECRET`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`
+   - `TZ=America/Los_Angeles`: los filtros de "hoy" y "semana" usan la zona horaria del servidor.
+
+   Las variables `POSTGRES_*` no hacen falta: solo las usa `docker-compose.yml` en local.
+
+3. **Despliega**:
+
+   ```bash
+   npm ci                    # instala dependencias y genera el cliente de Prisma
+   npm run db:deploy         # aplica las migraciones pendientes
+   npm run db:seed           # solo la primera vez (si lo repites no duplica ni pisa precios)
+   npm run build
+   npm start
+   ```
+
+En producción usa siempre `db:deploy`, nunca `db:migrate`. Si la app y Postgres están en el mismo VPS, no expongas el puerto 5432 a internet.
